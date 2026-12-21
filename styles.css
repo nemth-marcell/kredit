@@ -188,14 +188,14 @@ body {
 
 /* App Shell — fits comfortably on a single desktop screen with zero page scroll */
 .app-shell {
-  width: min(1240px, 100%);
+  width: min(1360px, 100%);
   height: 100dvh;
   max-height: 100dvh;
   margin: 0 auto;
-  padding: 20px 24px 22px;
+  padding: 16px 24px 18px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 16px;
+  gap: 14px;
 }
 
 /* Header */
@@ -329,7 +329,7 @@ body {
 /* Main two-column side-by-side layout: Összesítés LEFT, Tantárgyak RIGHT (wider!) */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(310px, 1fr) minmax(0, 1.85fr);
+  grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.55fr);
   gap: 16px;
   min-height: 0;
   align-items: stretch;
@@ -349,7 +349,8 @@ body {
 
 .panel-summary {
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
+  overflow-y: auto;
   animation: panelEnter 560ms var(--ease-out) 60ms both;
 }
 
@@ -554,17 +555,17 @@ body {
   outline-offset: 2px;
 }
 
-/* Metric cards grid */
+/* Metric cards grid — 3 side-by-side for compact vertical height */
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
 }
 
 .metric-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: 11px 12px;
   background: var(--surface);
   transition: transform 200ms var(--ease-out), border-color 180ms ease, box-shadow 200ms ease;
 }
@@ -588,26 +589,28 @@ body {
 }
 
 .metric-card-wide {
-  grid-column: 1 / -1;
+  grid-column: auto;
 }
 
 .metric-inline-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .formula-inline {
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .metric-value {
   display: inline-block;
   margin-top: 6px;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.1;
@@ -698,8 +701,8 @@ body {
 /* Right Panel: Course Rows (wider column) */
 .table-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px 210px 38px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 82px 190px 36px;
+  gap: 10px;
   padding: 0 4px 8px;
   border-bottom: 1px solid var(--border);
   font-size: 0.73rem;
@@ -723,8 +726,8 @@ body {
 
 .course-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px 210px 38px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 82px 190px 36px;
+  gap: 10px;
   align-items: center;
   padding: 4px;
   border-radius: var(--radius-sm);
@@ -914,6 +917,95 @@ body {
   outline-offset: 2px;
 }
 
+/* Short widescreen / embedded preview modal optimization */
+@media (max-height: 700px) and (min-width: 921px) {
+  .app-shell {
+    padding: 12px 20px;
+    gap: 10px;
+  }
+
+  .brand-text h1 {
+    font-size: 1.12rem;
+  }
+
+  .subtitle {
+    font-size: 0.78rem;
+  }
+
+  .btn {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+
+  .panel {
+    padding: 14px 16px;
+  }
+
+  .panel-head {
+    margin-bottom: 8px;
+  }
+
+  .panel-summary {
+    gap: 8px;
+  }
+
+  .hero-metric {
+    padding: 11px 14px;
+  }
+
+  .hero-value-row {
+    margin-top: 4px;
+  }
+
+  .hero-value {
+    font-size: 2.35rem;
+  }
+
+  .avg-meter {
+    margin-top: 8px;
+  }
+
+  .hero-note {
+    margin-top: 5px;
+    font-size: 0.74rem;
+  }
+
+  .toggle-row {
+    padding: 8px 12px;
+  }
+
+  .toggle-label {
+    font-size: 0.84rem;
+  }
+
+  .toggle-desc {
+    font-size: 0.72rem;
+  }
+
+  .metric-card {
+    padding: 9px 10px;
+  }
+
+  .metric-label {
+    font-size: 0.69rem;
+  }
+
+  .metric-value {
+    margin-top: 4px;
+    font-size: 1.25rem;
+  }
+
+  .dist-head {
+    margin-bottom: 5px;
+  }
+
+  .dist-legend {
+    margin-top: 5px;
+    font-size: 0.72rem;
+  }
+}
+
 /* Responsive fallback for narrow screens / tablets */
 @media (max-width: 920px) {
   html,
@@ -933,6 +1025,10 @@ body {
 
   .workspace {
     grid-template-columns: 1fr;
+  }
+
+  .panel-summary {
+    overflow-y: visible;
   }
 
   .course-list {
