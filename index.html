@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini kredit / átlag kalkulátor</title>
+  <meta name="description" content="Egyszerű, gyors, teljesen kliensoldali kreditindex és súlyozott átlag kalkulátor.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Ugrás a kalkulátorhoz</a>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1>Kredit &amp; átlag kalkulátor</h1>
+          <p class="subtitle">Valós idejű súlyozott átlag és kreditindex számítás, lokális mentéssel</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="add-row-btn" class="btn btn-primary" aria-label="Új tantárgy sor hozzáadása">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 3.25v9.5M3.25 8h9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span>Tárgy hozzáadása</span>
+        </button>
+        <button type="button" id="reset-btn" class="btn btn-ghost" aria-label="Minden adat és mentett állapot törlése">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 4.5h10M6.25 4.5V3.25a1 1 0 0 1 1-1h1.5a1 1 0 0 1 1 1V4.5M5 4.5l.55 8a1 1 0 0 0 1 .93h2.9a1 1 0 0 0 1-.93l.55-8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Törlés / Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main" class="workspace">
+      <section class="panel panel-courses" aria-labelledby="courses-heading">
+        <div class="panel-head">
+          <h2 id="courses-heading">Tantárgyak</h2>
+          <span id="row-status" class="status-pill" aria-live="polite">3 sor · 0 érvényes</span>
+        </div>
+
+        <div class="table-header" aria-hidden="true">
+          <span>Tárgy neve</span>
+          <span>Kredit</span>
+          <span>Jegy (1–5)</span>
+          <span class="col-del"></span>
+        </div>
+
+        <div id="course-list" class="course-list" role="list" aria-label="Tantárgy sorok"></div>
+
+        <div class="panel-foot">
+          <p class="foot-hint">A félkész sorokat (hiányzó kredit vagy jegy) a számítás figyelmen kívül hagyja.</p>
+          <span class="storage-note" id="storage-note" aria-live="polite">Mentve a böngészőben</span>
+        </div>
+      </section>
+
+      <aside class="panel panel-summary" aria-labelledby="summary-heading">
+        <div class="panel-head">
+          <h2 id="summary-heading">Összesítés</h2>
+          <span id="mode-badge" class="mode-badge">Minden jegy (1–5)</span>
+        </div>
+
+        <div class="hero-metric" aria-live="polite">
+          <span class="metric-label">Súlyozott átlag</span>
+          <div class="hero-value-row">
+            <output id="weighted-avg" class="hero-value tabular-nums">—</output>
+            <span class="hero-scale tabular-nums" aria-hidden="true">/ 5,00</span>
+          </div>
+          <p id="avg-note" class="hero-note">Adj meg legalább egy kreditet és jegyet.</p>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-copy">
+            <label for="only-passed-toggle" class="toggle-label">Csak teljesített (2–5)</label>
+            <span class="toggle-desc">Az 1-es jegyek kihagyása a súlyozott átlagból</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="only-passed-toggle" role="switch" aria-label="Csak teljesített tantárgyak (2–5) figyelembevétele a súlyozott átlagban">
+            <span class="switch-track" aria-hidden="true">
+              <span class="switch-thumb"></span>
+            </span>
+          </label>
+        </div>
+
+        <div class="metrics-grid" aria-live="polite">
+          <div class="metric-card">
+            <span class="metric-label">Felvett kredit</span>
+            <output id="credits-taken" class="metric-value tabular-nums">—</output>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Teljesített kredit</span>
+            <output id="credits-passed" class="metric-value tabular-nums">—</output>
+          </div>
+          <div class="metric-card metric-card-wide">
+            <div class="metric-inline-head">
+              <span class="metric-label">Kreditindex</span>
+              <span class="formula-inline" aria-hidden="true">Σ(telj. kr × jegy) / 30</span>
+            </div>
+            <output id="credit-index" class="metric-value tabular-nums">—</output>
+          </div>
+        </div>
+
+        <div class="distribution-block" aria-label="Jegyek megoszlása kredit alapján">
+          <div class="dist-head">
+            <span class="metric-label">Kredit-megoszlás</span>
+            <span id="dist-summary" class="dist-summary tabular-nums">Nincs adat</span>
+          </div>
+          <div id="dist-bar" class="dist-bar" role="img" aria-label="Nincs megjeleníthető jegyadat"></div>
+          <div class="dist-legend" aria-hidden="true">
+            <span><i class="dot dot-5"></i>5</span>
+            <span><i class="dot dot-4"></i>4</span>
+            <span><i class="dot dot-3"></i>3</span>
+            <span><i class="dot dot-2"></i>2</span>
+            <span><i class="dot dot-1"></i>1</span>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
