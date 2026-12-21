@@ -37,27 +37,6 @@
     </header>
 
     <main id="main" class="workspace">
-      <section class="panel panel-courses" aria-labelledby="courses-heading">
-        <div class="panel-head">
-          <h2 id="courses-heading">Tantárgyak</h2>
-          <span id="row-status" class="status-pill" aria-live="polite">3 sor · 0 érvényes</span>
-        </div>
-
-        <div class="table-header" aria-hidden="true">
-          <span>Tárgy neve</span>
-          <span>Kredit</span>
-          <span>Jegy (1–5)</span>
-          <span class="col-del"></span>
-        </div>
-
-        <div id="course-list" class="course-list" role="list" aria-label="Tantárgy sorok"></div>
-
-        <div class="panel-foot">
-          <p class="foot-hint">A félkész sorokat (hiányzó kredit vagy jegy) a számítás figyelmen kívül hagyja.</p>
-          <span class="storage-note" id="storage-note" aria-live="polite">Mentve a böngészőben</span>
-        </div>
-      </section>
-
       <aside class="panel panel-summary" aria-labelledby="summary-heading">
         <div class="panel-head">
           <h2 id="summary-heading">Összesítés</h2>
@@ -69,6 +48,9 @@
           <div class="hero-value-row">
             <output id="weighted-avg" class="hero-value tabular-nums">—</output>
             <span class="hero-scale tabular-nums" aria-hidden="true">/ 5,00</span>
+          </div>
+          <div class="avg-meter" aria-hidden="true">
+            <div id="avg-meter-fill" class="avg-meter-fill"></div>
           </div>
           <p id="avg-note" class="hero-note">Adj meg legalább egy kreditet és jegyet.</p>
         </div>
@@ -119,6 +101,27 @@
           </div>
         </div>
       </aside>
+
+      <section class="panel panel-courses" aria-labelledby="courses-heading">
+        <div class="panel-head">
+          <h2 id="courses-heading">Tantárgyak</h2>
+          <span id="row-status" class="status-pill" aria-live="polite">3 sor · 0 érvényes</span>
+        </div>
+
+        <div class="table-header" aria-hidden="true">
+          <span>Tárgy neve</span>
+          <span>Kredit</span>
+          <span>Jegy (1–5)</span>
+          <span class="col-del"></span>
+        </div>
+
+        <div id="course-list" class="course-list" role="list" aria-label="Tantárgy sorok"></div>
+
+        <div class="panel-foot">
+          <p class="foot-hint">A félkész sorokat (hiányzó kredit vagy jegy) a számítás figyelmen kívül hagyja.</p>
+          <span class="storage-note" id="storage-note" aria-live="polite">Mentve a böngészőben</span>
+        </div>
+      </section>
     </main>
   </div>
 

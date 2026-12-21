@@ -6,6 +6,8 @@
   const MAX_CREDIT = 30;
   const CREDIT_INDEX_DIVISOR = 30;
 
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const avgFmt = new Intl.NumberFormat('hu-HU', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -22,6 +24,7 @@
     resetBtn: document.getElementById('reset-btn'),
     onlyPassedToggle: document.getElementById('only-passed-toggle'),
     weightedAvg: document.getElementById('weighted-avg'),
+    avgMeterFill: document.getElementById('avg-meter-fill'),
     creditsTaken: document.getElementById('credits-taken'),
     creditsPassed: document.getElementById('credits-passed'),
     creditIndex: document.getElementById('credit-index'),
@@ -32,6 +35,68 @@
     distBar: document.getElementById('dist-bar'),
     distSummary: document.getElementById('dist-summary'),
   };
+
+  // Smooth numeric tween tracker for KPI outputs
+  const numericState = new Map();
+  const activeFrames = new Map();
+
+  function triggerClass(el, className) {
+    if (!el || prefersReducedMotion) return;
+    el.classList.remove(className);
+    // Force reflow so rapid updates re-trigger the animation cleanly
+    void el.offsetWidth;
+    el.classList.add(className);
+  }
+
+  function animateOutputValue(el, key, target, formatter, duration = 340) {
+    const prev = numericState.get(key);
+
+    if (target === null || !Number.isFinite(target)) {
+      const pending = activeFrames.get(key);
+      if (pending) cancelAnimationFrame(pending);
+      activeFrames.delete(key);
+      numericState.set(key, null);
+      el.textContent = '—';
+      return;
+    }
+
+    if (prev === target) {
+      el.textContent = formatter.format(target);
+      return;
+    }
+
+    const from = typeof prev === 'number' && Number.isFinite(prev) ? prev : target;
+    numericState.set(key, target);
+
+    const pending = activeFrames.get(key);
+    if (pending) cancelAnimationFrame(pending);
+
+    triggerClass(el, 'is-ticking');
+
+    if (prefersReducedMotion || from === target) {
+      el.textContent = formatter.format(target);
+      return;
+    }
+
+    const startTime = performance.now();
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / duration, 1);
+      // Cubic ease-out
+      const eased = 1 - Math.pow(1 - t, 3);
+      const current = from + (target - from) * eased;
+      el.textContent = formatter.format(current);
+
+      if (t < 1) {
+        activeFrames.set(key, requestAnimationFrame(step));
+      } else {
+        el.textContent = formatter.format(target);
+        activeFrames.delete(key);
+      }
+    };
+
+    activeFrames.set(key, requestAnimationFrame(step));
+  }
 
   let nextId = 1;
   let storageAvailable = true;
@@ -119,9 +184,27 @@
 
   const state = loadState();
 
-  function buildRowElement(row, index) {
+  function syncGradeGroupVisual(gradeGroup, grade) {
+    if (!gradeGroup) return;
+    if (grade !== null) {
+      gradeGroup.classList.add('has-grade');
+      gradeGroup.classList.toggle('is-fail', grade === 1);
+      gradeGroup.style.setProperty('--active-idx', String(grade - 1));
+    } else {
+      gradeGroup.classList.remove('has-grade', 'is-fail');
+    }
+
+    gradeGroup.querySelectorAll('.grade-btn').forEach((btn) => {
+      btn.setAttribute('aria-pressed', Number(btn.dataset.grade) === grade ? 'true' : 'false');
+    });
+  }
+
+  function buildRowElement(row, index, { animate = false, delayMs = 0 } = {}) {
     const rowEl = document.createElement('div');
-    rowEl.className = 'course-row';
+    rowEl.className = animate ? 'course-row is-entering' : 'course-row';
+    if (animate && delayMs > 0) {
+      rowEl.style.animationDelay = `${delayMs}ms`;
+    }
     rowEl.dataset.id = row.id;
     rowEl.setAttribute('role', 'listitem');
 
@@ -153,11 +236,16 @@
     creditInput.dataset.field = 'credit';
     creditWrap.appendChild(creditInput);
 
-    // Grade selector (1–5)
+    // Grade selector (1–5) with sliding pill indicator
     const gradeWrap = document.createElement('div');
     gradeWrap.className = 'grade-group cell-grade';
     gradeWrap.setAttribute('role', 'group');
     gradeWrap.setAttribute('aria-label', `${index + 1}. tárgy jegye`);
+
+    const indicator = document.createElement('span');
+    indicator.className = 'grade-indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    gradeWrap.appendChild(indicator);
 
     for (let g = 1; g <= 5; g += 1) {
       const btn = document.createElement('button');
@@ -169,6 +257,8 @@
       btn.setAttribute('aria-label', `${index + 1}. tárgy jegye: ${g}`);
       gradeWrap.appendChild(btn);
     }
+
+    syncGradeGroupVisual(gradeWrap, row.grade);
 
     // Delete button
     const delWrap = document.createElement('div');
@@ -188,17 +278,18 @@
     return rowEl;
   }
 
-  function renderRows() {
+  function renderRows({ animate = false, staggerBase = 0 } = {}) {
     const fragment = document.createDocumentFragment();
     state.rows.forEach((row, idx) => {
-      fragment.appendChild(buildRowElement(row, idx));
+      const delayMs = animate ? staggerBase + Math.min(idx, 8) * 55 : 0;
+      fragment.appendChild(buildRowElement(row, idx, { animate, delayMs }));
     });
     els.courseList.innerHTML = '';
     els.courseList.appendChild(fragment);
   }
 
   function updateRowAriaLabels() {
-    const items = els.courseList.querySelectorAll('.course-row');
+    const items = els.courseList.querySelectorAll('.course-row:not(.is-exiting)');
     items.forEach((rowEl, idx) => {
       const nameInput = rowEl.querySelector('[data-field="name"]');
       const creditInput = rowEl.querySelector('[data-field="credit"]');
@@ -215,6 +306,58 @@
         btn.setAttribute('aria-label', `${idx + 1}. tárgy jegye: ${btn.dataset.grade}`);
       });
     });
+  }
+
+  function updateDistributionBar(creditsByGrade, totalTakenCredits) {
+    if (totalTakenCredits <= 0) {
+      els.distBar.innerHTML = '';
+      els.distBar.setAttribute('aria-label', 'Nincs megjeleníthető jegyadat');
+      els.distSummary.textContent = 'Nincs adat';
+      return;
+    }
+
+    const parts = [];
+    const existing = new Map();
+    els.distBar.querySelectorAll('.dist-seg').forEach((seg) => {
+      existing.set(seg.dataset.grade, seg);
+    });
+
+    // Ensure segments stay in stable 5→1 order so CSS width transitions animate smoothly
+    for (const g of [5, 4, 3, 2, 1]) {
+      const key = String(g);
+      const val = creditsByGrade[g];
+      let seg = existing.get(key);
+
+      if (val > 0) {
+        const pct = (val / totalTakenCredits) * 100;
+        if (!seg) {
+          seg = document.createElement('div');
+          seg.className = `dist-seg dist-seg-${g}`;
+          seg.dataset.grade = key;
+          seg.style.width = '0%';
+          els.distBar.appendChild(seg);
+          // Trigger transition on next frame
+          requestAnimationFrame(() => {
+            seg.style.width = `${pct.toFixed(2)}%`;
+          });
+        } else {
+          seg.style.width = `${pct.toFixed(2)}%`;
+        }
+        seg.title = `Jegy ${g}: ${creditFmt.format(val)} kr`;
+        parts.push(`${g}-es: ${creditFmt.format(val)} kr`);
+      } else if (seg) {
+        seg.remove();
+      }
+    }
+
+    // Reorder children 5→1 if needed
+    for (const g of [5, 4, 3, 2, 1]) {
+      const seg = els.distBar.querySelector(`.dist-seg-${g}`);
+      if (seg) els.distBar.appendChild(seg);
+    }
+
+    els.distBar.setAttribute('aria-label', parts.join(', '));
+    els.distSummary.textContent = `${creditFmt.format(totalTakenCredits)} kredit elosztva`;
   }
 
   function calculate() {
@@ -252,20 +395,34 @@
     const creditIndex = validCount > 0 ? passedWeightedSum / CREDIT_INDEX_DIVISOR : null;
 
     // Status pill & toggle badge
-    els.rowStatus.textContent = `${state.rows.length} sor · ${validCount} érvényes`;
-    els.onlyPassedToggle.checked = state.onlyPassed;
-    els.modeBadge.textContent = state.onlyPassed ? 'Csak teljesített (2–5)' : 'Minden jegy (1–5)';
-    els.modeBadge.classList.toggle('is-filtered', state.onlyPassed);
+    const nextStatusText = `${state.rows.length} sor · ${validCount} érvényes`;
+    if (els.rowStatus.textContent !== nextStatusText) {
+      els.rowStatus.textContent = nextStatusText;
+      triggerClass(els.rowStatus, 'is-popping');
+    }
 
-    // Output formatting (never NaN or Infinity)
+    els.onlyPassedToggle.checked = state.onlyPassed;
+    const nextModeText = state.onlyPassed ? 'Csak teljesített (2–5)' : 'Minden jegy (1–5)';
+    if (els.modeBadge.textContent !== nextModeText) {
+      els.modeBadge.textContent = nextModeText;
+      els.modeBadge.classList.toggle('is-filtered', state.onlyPassed);
+      triggerClass(els.modeBadge, 'is-popping');
+    }
+
+    // Output formatting with smooth tweening (never NaN or Infinity)
     if (weightedAvg !== null && Number.isFinite(weightedAvg)) {
-      els.weightedAvg.textContent = avgFmt.format(weightedAvg);
+      animateOutputValue(els.weightedAvg, 'weightedAvg', weightedAvg, avgFmt);
+      const pct = Math.max(0, Math.min(100, (weightedAvg / 5) * 100));
+      els.avgMeterFill.style.width = `${pct.toFixed(1)}%`;
+      els.avgMeterFill.style.backgroundColor = weightedAvg < 2 ? 'var(--danger)' : 'var(--accent)';
+
       const excludedNote = state.onlyPassed && creditsByGrade[1] > 0
         ? `Az 1-es jegyek (${creditFmt.format(creditsByGrade[1])} kr) kihagyva.`
         : `${creditFmt.format(avgCredits)} kredit alapján számítva.`;
       els.avgNote.textContent = excludedNote;
     } else {
-      els.weightedAvg.textContent = '—';
+      animateOutputValue(els.weightedAvg, 'weightedAvg', null, avgFmt);
+      els.avgMeterFill.style.width = '0%';
       els.avgNote.textContent =
         validCount > 0 && state.onlyPassed
           ? 'Csak 1-es jegy szerepel — nincs teljesített tárgy.'
@@ -273,38 +430,16 @@
     }
 
     if (validCount > 0) {
-      els.creditsTaken.textContent = creditFmt.format(totalTakenCredits);
-      els.creditsPassed.textContent = creditFmt.format(totalPassedCredits);
-      els.creditIndex.textContent =
-        creditIndex !== null && Number.isFinite(creditIndex) ? avgFmt.format(creditIndex) : '—';
+      animateOutputValue(els.creditsTaken, 'creditsTaken', totalTakenCredits, creditFmt);
+      animateOutputValue(els.creditsPassed, 'creditsPassed', totalPassedCredits, creditFmt);
+      animateOutputValue(els.creditIndex, 'creditIndex', creditIndex, avgFmt);
     } else {
-      els.creditsTaken.textContent = '—';
-      els.creditsPassed.textContent = '—';
-      els.creditIndex.textContent = '—';
+      animateOutputValue(els.creditsTaken, 'creditsTaken', null, creditFmt);
+      animateOutputValue(els.creditsPassed, 'creditsPassed', null, creditFmt);
+      animateOutputValue(els.creditIndex, 'creditIndex', null, avgFmt);
     }
 
-    // Distribution bar
-    els.distBar.innerHTML = '';
-    if (totalTakenCredits > 0) {
-      const parts = [];
-      for (const g of [5, 4, 3, 2, 1]) {
-        const val = creditsByGrade[g];
-        if (val > 0) {
-          const pct = (val / totalTakenCredits) * 100;
-          const seg = document.createElement('div');
-          seg.className = `dist-seg dist-seg-${g}`;
-          seg.style.width = `${pct.toFixed(2)}%`;
-          seg.title = `Jegy ${g}: ${creditFmt.format(val)} kr`;
-          els.distBar.appendChild(seg);
-          parts.push(`${g}-es: ${creditFmt.format(val)} kr`);
-        }
-      }
-      els.distBar.setAttribute('aria-label', parts.join(', '));
-      els.distSummary.textContent = `${creditFmt.format(totalTakenCredits)} kredit elosztva`;
-    } else {
-      els.distBar.setAttribute('aria-label', 'Nincs megjeleníthető jegyadat');
-      els.distSummary.textContent = 'Nincs adat';
-    }
+    updateDistributionBar(creditsByGrade, totalTakenCredits);
   }
 
   function findRow(id) {
@@ -360,9 +495,8 @@
       const selected = Number(gradeBtn.dataset.grade);
       row.grade = row.grade === selected ? null : selected;
 
-      rowEl.querySelectorAll('.grade-btn').forEach((btn) => {
-        btn.setAttribute('aria-pressed', Number(btn.dataset.grade) === row.grade ? 'true' : 'false');
-      });
+      const gradeGroup = gradeBtn.closest('.grade-group');
+      syncGradeGroupVisual(gradeGroup, row.grade);
 
       saveState();
       calculate();
@@ -372,7 +506,7 @@
     const delBtn = target.closest('[data-action="delete"]');
     if (delBtn instanceof HTMLButtonElement) {
       const rowEl = delBtn.closest('.course-row');
-      if (!rowEl) return;
+      if (!rowEl || rowEl.classList.contains('is-exiting')) return;
       const id = rowEl.dataset.id;
 
       if (state.rows.length <= 1) {
@@ -380,34 +514,55 @@
         onlyRow.name = '';
         onlyRow.credit = '';
         onlyRow.grade = null;
-        renderRows();
-        const firstInput = els.courseList.querySelector('[data-field="name"]');
-        if (firstInput instanceof HTMLInputElement) firstInput.focus();
+
+        const nameInput = rowEl.querySelector('[data-field="name"]');
+        const creditInput = rowEl.querySelector('[data-field="credit"]');
+        const gradeGroup = rowEl.querySelector('.grade-group');
+        if (nameInput instanceof HTMLInputElement) nameInput.value = '';
+        if (creditInput instanceof HTMLInputElement) creditInput.value = '';
+        syncGradeGroupVisual(gradeGroup, null);
+        triggerClass(rowEl, 'is-clearing');
+        if (nameInput instanceof HTMLInputElement) nameInput.focus();
+
+        saveState();
+        calculate();
       } else {
         const idx = state.rows.findIndex((r) => r.id === id);
         if (idx !== -1) {
           state.rows.splice(idx, 1);
-          rowEl.remove();
-          updateRowAriaLabels();
+          saveState();
+          calculate();
+
+          if (prefersReducedMotion) {
+            rowEl.remove();
+            updateRowAriaLabels();
+          } else {
+            rowEl.classList.add('is-exiting');
+            rowEl.addEventListener(
+              'animationend',
+              () => {
+                rowEl.remove();
+                updateRowAriaLabels();
+              },
+              { once: true }
+            );
+          }
         }
       }
-
-      saveState();
-      calculate();
     }
   });
 
-  // Add new row
+  // Add new row with entrance animation
   els.addRowBtn.addEventListener('click', () => {
     const newRow = createEmptyRow();
     state.rows.push(newRow);
-    const rowEl = buildRowElement(newRow, state.rows.length - 1);
+    const rowEl = buildRowElement(newRow, state.rows.length - 1, { animate: true });
     els.courseList.appendChild(rowEl);
     updateRowAriaLabels();
     saveState();
     calculate();
 
-    rowEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    rowEl.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion ? 'auto' : 'smooth' });
     const nameInput = rowEl.querySelector('[data-field="name"]');
     if (nameInput instanceof HTMLInputElement) nameInput.focus();
   });
@@ -419,7 +574,7 @@
     calculate();
   });
 
-  // Reset all data and clear localStorage
+  // Reset all data and clear localStorage with fresh row cascade
   els.resetBtn.addEventListener('click', () => {
     state.rows = createDefaultRows();
     state.onlyPassed = false;
@@ -427,20 +582,21 @@
       window.localStorage.removeItem(STORAGE_KEY);
       storageAvailable = true;
       els.storageNote.textContent = 'Állapot törölve';
+      triggerClass(els.storageNote, 'is-popping');
     } catch {
       storageAvailable = false;
       els.storageNote.textContent = 'Mentés nem elérhető';
     }
-    renderRows();
+    renderRows({ animate: true, staggerBase: 0 });
     calculate();
     const firstInput = els.courseList.querySelector('[data-field="name"]');
     if (firstInput instanceof HTMLInputElement) firstInput.focus();
   });
 
-  // Initial render
+  // Initial staggered render
   if (!storageAvailable) {
     els.storageNote.textContent = 'Mentés nem elérhető (inkognitó / tiltva)';
   }
-  renderRows();
+  renderRows({ animate: true, staggerBase: 220 });
   calculate();
 })();
