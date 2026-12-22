@@ -1075,29 +1075,80 @@
     flashButtonDone(els.downloadExportBtn, 'Letöltve!');
   });
 
+  function copyWithTextareaFallback(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.width = '1px';
+    ta.style.height = '1px';
+    ta.style.opacity = '0';
+    ta.style.pointerEvents = 'none';
+    const host = els.modalSheet || document.body;
+    host.appendChild(ta);
+    const prevFocus = document.activeElement;
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    if (prevFocus instanceof HTMLElement) {
+      prevFocus.focus({ preventScroll: true });
+    }
+    return ok;
+  }
+
+  async function copyTextToClipboard(text) {
+    // Try synchronous textarea copy inside the direct click gesture first
+    // (reliable across file://, HTTP, Safari, and embedded webviews/iframes)
+    let copied = copyWithTextareaFallback(text);
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        // Keep result of synchronous fallback
+      }
+    }
+
+    return copied;
+  }
+
   els.copyExportBtn.addEventListener('click', async () => {
     if (!currentExportDoc) {
       currentExportDoc = encodeExportDocument();
       els.exportPreview.textContent = currentExportDoc;
     }
-    try {
-      await navigator.clipboard.writeText(currentExportDoc);
-    } catch {
+
+    const copied = await copyTextToClipboard(currentExportDoc);
+
+    if (copied) {
+      // Hide the code text and show centered "Sikeres másolás" without regenerating
+      els.codePreviewWrap.classList.add('is-copied');
+      els.exportCopiedOverlay.hidden = false;
+      els.exportBadge.textContent = 'Másolva';
+      flashButtonDone(els.copyExportBtn, 'Másolva!');
+    } else {
+      // Keep the code visible and selected so user can press Ctrl/Cmd+C
+      resetCopiedOverlay();
       const range = document.createRange();
       range.selectNodeContents(els.exportPreview);
       const sel = window.getSelection();
       if (sel) {
         sel.removeAllRanges();
         sel.addRange(range);
-        document.execCommand('copy');
-        sel.removeAllRanges();
       }
+      els.exportBadge.textContent = 'Kijelölve';
+      flashButtonDone(els.copyExportBtn, 'Ctrl/Cmd + C');
     }
-    // Hide the code text and show centered "Sikeres másolás" without regenerating
-    els.codePreviewWrap.classList.add('is-copied');
-    els.exportCopiedOverlay.hidden = false;
-    els.exportBadge.textContent = 'Másolva';
-    flashButtonDone(els.copyExportBtn, 'Másolva!');
   });
 
   // Import actions
