@@ -191,12 +191,19 @@
             <span class="meta-chip" id="export-div-chip">Osztó: 30</span>
           </div>
 
-          <div class="code-preview-wrap">
+          <div class="code-preview-wrap" id="code-preview-wrap">
             <div class="code-preview-bar">
               <span class="code-filename" id="export-filename">turen-kredit.md</span>
-              <span class="code-badge">Kódolt blokk</span>
+              <span class="code-badge" id="export-badge">Kódolt blokk</span>
             </div>
             <pre id="export-preview" class="code-preview" tabindex="0" aria-label="Exportált .md fájl előnézete"></pre>
+            <div id="export-copied-overlay" class="copied-overlay" role="status" aria-live="polite" hidden>
+              <svg class="copied-check" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M8 12.4l2.7 2.7 5.5-5.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Sikeres másolás</span>
+            </div>
           </div>
 
           <div class="modal-actions">
@@ -255,6 +262,21 @@
             </button>
           </div>
         </section>
+      </div>
+
+      <!-- Success Import View (auto-closes modal) -->
+      <div id="import-success-view" class="import-success-view" role="status" aria-live="polite" hidden>
+        <div class="success-icon-wrap" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="15.5" stroke="currentColor" stroke-width="2"/>
+            <path d="M11.5 18.6l4.4 4.4 8.8-9.2" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>Sikeres importálás</h3>
+        <p id="import-success-summary" class="success-summary">Az adatok visszaállítva.</p>
+        <div class="success-progress" aria-hidden="true">
+          <div id="success-progress-fill" class="success-progress-fill"></div>
+        </div>
       </div>
     </div>
   </div>

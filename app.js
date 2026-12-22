@@ -58,13 +58,19 @@
     exportValidChip: document.getElementById('export-valid-chip'),
     exportDivChip: document.getElementById('export-div-chip'),
     exportFilename: document.getElementById('export-filename'),
+    exportBadge: document.getElementById('export-badge'),
     exportPreview: document.getElementById('export-preview'),
+    codePreviewWrap: document.getElementById('code-preview-wrap'),
+    exportCopiedOverlay: document.getElementById('export-copied-overlay'),
     copyExportBtn: document.getElementById('copy-export-btn'),
     downloadExportBtn: document.getElementById('download-export-btn'),
     importFileInput: document.getElementById('import-file-input'),
     importDropzone: document.getElementById('import-dropzone'),
     importTextarea: document.getElementById('import-textarea'),
     importFeedback: document.getElementById('import-feedback'),
+    importSuccessView: document.getElementById('import-success-view'),
+    importSuccessSummary: document.getElementById('import-success-summary'),
+    modalSheet: document.querySelector('.modal-sheet'),
     pasteClipboardBtn: document.getElementById('paste-clipboard-btn'),
     applyImportBtn: document.getElementById('apply-import-btn'),
   };
@@ -854,6 +860,23 @@
 
   let currentExportDoc = '';
   let lastFocusedEl = null;
+  let importSuccessTimer = null;
+
+  function clearImportSuccessState() {
+    if (importSuccessTimer) {
+      window.clearTimeout(importSuccessTimer);
+      importSuccessTimer = null;
+    }
+    els.modalSheet.classList.remove('is-import-success');
+    els.importSuccessView.hidden = true;
+    els.importSuccessView.classList.remove('is-running');
+  }
+
+  function resetCopiedOverlay() {
+    els.codePreviewWrap.classList.remove('is-copied');
+    els.exportCopiedOverlay.hidden = true;
+    els.exportBadge.textContent = 'Kódolt blokk';
+  }
 
   function getExportFilename() {
     const now = new Date();
@@ -864,6 +887,7 @@
   }
 
   function refreshExportPreview() {
+    resetCopiedOverlay();
     currentExportDoc = encodeExportDocument();
     const validCount = state.rows.filter(
       (r) => parseValidCredit(r.credit) !== null && sanitizeGrade(r.grade) !== null
@@ -875,8 +899,7 @@
     els.exportFilename.textContent = getExportFilename();
     els.exportPreview.textContent = currentExportDoc;
 
-    const previewWrap = els.exportPreview.closest('.code-preview-wrap');
-    if (previewWrap) triggerClass(previewWrap, 'is-shimmering');
+    triggerClass(els.codePreviewWrap, 'is-shimmering');
   }
 
   function setActiveModalTab(tabName) {
@@ -895,6 +918,7 @@
   }
 
   function openTransferModal(tabName = 'export') {
+    clearImportSuccessState();
     lastFocusedEl = document.activeElement;
     els.modal.classList.remove('is-closing');
     els.modal.hidden = false;
@@ -908,8 +932,13 @@
 
   function closeTransferModal() {
     if (els.modal.hidden || els.modal.classList.contains('is-closing')) return;
+    if (importSuccessTimer) {
+      window.clearTimeout(importSuccessTimer);
+      importSuccessTimer = null;
+    }
     if (prefersReducedMotion) {
       els.modal.hidden = true;
+      clearImportSuccessState();
       if (lastFocusedEl instanceof HTMLElement) lastFocusedEl.focus();
       return;
     }
@@ -919,6 +948,7 @@
       () => {
         els.modal.hidden = true;
         els.modal.classList.remove('is-closing');
+        clearImportSuccessState();
         if (lastFocusedEl instanceof HTMLElement) lastFocusedEl.focus();
       },
       { once: true }
@@ -974,12 +1004,22 @@
       renderRows({ animate: true, staggerBase: 0 });
       calculate();
 
-      showImportFeedback(
-        'success',
-        `Sikeres betöltés: ${imported.rows.length} sor · osztó: ${creditFmt.format(imported.creditDivisor)}`
-      );
       els.storageNote.textContent = 'Importálva és mentve';
       triggerClass(els.storageNote, 'is-popping');
+      clearImportFeedback();
+      els.importTextarea.value = '';
+
+      // Show sleek centered success screen and auto-close modal
+      els.importSuccessSummary.textContent = `${imported.rows.length} tantárgy betöltve · osztó: ${creditFmt.format(imported.creditDivisor)}`;
+      els.modalSheet.classList.add('is-import-success');
+      els.importSuccessView.hidden = false;
+      triggerClass(els.importSuccessView, 'is-running');
+
+      if (importSuccessTimer) window.clearTimeout(importSuccessTimer);
+      importSuccessTimer = window.setTimeout(() => {
+        importSuccessTimer = null;
+        closeTransferModal();
+      }, 1800);
     } catch (err) {
       showImportFeedback('error', err instanceof Error ? err.message : 'Sikertelen importálás.');
     }
@@ -1016,13 +1056,14 @@
     }
   });
 
-  // Export actions
+  // Export actions (keep currentExportDoc stable — never regenerate on copy/download)
   els.downloadExportBtn.addEventListener('click', () => {
-    const doc = encodeExportDocument();
-    currentExportDoc = doc;
-    els.exportPreview.textContent = doc;
+    if (!currentExportDoc) {
+      currentExportDoc = encodeExportDocument();
+      els.exportPreview.textContent = currentExportDoc;
+    }
     const filename = getExportFilename();
-    const blob = new Blob([doc], { type: 'text/markdown;charset=utf-8' });
+    const blob = new Blob([currentExportDoc], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -1035,10 +1076,12 @@
   });
 
   els.copyExportBtn.addEventListener('click', async () => {
-    const doc = currentExportDoc || encodeExportDocument();
+    if (!currentExportDoc) {
+      currentExportDoc = encodeExportDocument();
+      els.exportPreview.textContent = currentExportDoc;
+    }
     try {
-      await navigator.clipboard.writeText(doc);
-      flashButtonDone(els.copyExportBtn, 'Másolva!');
+      await navigator.clipboard.writeText(currentExportDoc);
     } catch {
       const range = document.createRange();
       range.selectNodeContents(els.exportPreview);
@@ -1046,9 +1089,15 @@
       if (sel) {
         sel.removeAllRanges();
         sel.addRange(range);
+        document.execCommand('copy');
+        sel.removeAllRanges();
       }
-      flashButtonDone(els.copyExportBtn, 'Kijelölve');
     }
+    // Hide the code text and show centered "Sikeres másolás" without regenerating
+    els.codePreviewWrap.classList.add('is-copied');
+    els.exportCopiedOverlay.hidden = false;
+    els.exportBadge.textContent = 'Másolva';
+    flashButtonDone(els.copyExportBtn, 'Másolva!');
   });
 
   // Import actions

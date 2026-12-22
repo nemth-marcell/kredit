@@ -1284,6 +1284,126 @@ body {
   color: #d6dfd9;
   user-select: all;
   white-space: pre;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.code-preview-wrap.is-copied .code-preview {
+  opacity: 0;
+  transform: scale(0.98);
+  pointer-events: none;
+  user-select: none;
+}
+
+.copied-overlay {
+  position: absolute;
+  inset: 31px 0 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #171918;
+  color: #82cfa9;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  animation: paneSwitchIn 260ms var(--ease-out) both;
+}
+
+.copied-overlay[hidden] {
+  display: none;
+}
+
+.copied-check {
+  width: 28px;
+  height: 28px;
+}
+
+.copied-check path {
+  stroke-dasharray: 24;
+  animation: checkDraw 360ms var(--ease-out) 60ms both;
+}
+
+/* Full modal success overlay for Import (auto-closes) */
+@keyframes successProgressShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.modal-sheet.is-import-success .modal-head,
+.modal-sheet.is-import-success .modal-tabs,
+.modal-sheet.is-import-success .modal-body {
+  display: none;
+}
+
+.import-success-view {
+  padding: 28px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  animation: paneSwitchIn 280ms var(--ease-out) both;
+}
+
+.import-success-view[hidden] {
+  display: none;
+}
+
+.success-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  animation: popBadge 380ms var(--ease-spring) both;
+}
+
+.success-icon-wrap svg {
+  width: 36px;
+  height: 36px;
+}
+
+.success-icon-wrap path {
+  stroke-dasharray: 28;
+  animation: checkDraw 420ms var(--ease-out) 120ms both;
+}
+
+.import-success-view h3 {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.success-summary {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.success-progress {
+  width: 180px;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.success-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.import-success-view.is-running .success-progress-fill {
+  animation: successProgressShrink 1800ms linear forwards;
 }
 
 .modal-actions {
