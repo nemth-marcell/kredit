@@ -21,6 +21,18 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" id="open-export-btn" class="btn btn-secondary" aria-label="Adatok exportálása .md fájlba">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 10.5V2.75M5.25 5.25L8 2.5l2.75 2.75M3 10.75v1.5a1.25 1.25 0 0 0 1.25 1.25h7.5A1.25 1.25 0 0 0 13 12.25v-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Export</span>
+        </button>
+        <button type="button" id="open-import-btn" class="btn btn-secondary" aria-label="Adatok importálása .md fájlból">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 2.5v7.75M5.25 7.75L8 10.5l2.75-2.75M3 10.75v1.5a1.25 1.25 0 0 0 1.25 1.25h7.5A1.25 1.25 0 0 0 13 12.25v-1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Import</span>
+        </button>
         <button type="button" id="add-row-btn" class="btn btn-primary" aria-label="Új tantárgy sor hozzáadása">
           <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M8 3.25v9.5M3.25 8h9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
@@ -31,7 +43,7 @@
           <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3 4.5h10M6.25 4.5V3.25a1 1 0 0 1 1-1h1.5a1 1 0 0 1 1 1V4.5M5 4.5l.55 8a1 1 0 0 0 1 .93h2.9a1 1 0 0 0 1-.93l.55-8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span>Törlés / Reset</span>
+          <span>Reset</span>
         </button>
       </div>
     </header>
@@ -77,10 +89,22 @@
             <span class="metric-label">Teljesített kredit</span>
             <output id="credits-passed" class="metric-value tabular-nums">—</output>
           </div>
-          <div class="metric-card metric-card-wide" title="Kreditindex = Σ(teljesített kredit × jegy) / 30">
+          <div class="metric-card metric-card-wide" id="credit-index-card" title="Kreditindex = Σ(teljesített kredit × jegy) / 30">
             <div class="metric-inline-head">
               <span class="metric-label">Kreditindex</span>
-              <span class="formula-inline" aria-hidden="true">Σ(kr × j) / 30</span>
+              <label class="divisor-pill" title="Kreditindex osztó (módosítható, alapértelmezett: 30)">
+                <span aria-hidden="true">÷</span>
+                <input
+                  id="credit-divisor-input"
+                  type="number"
+                  min="1"
+                  max="300"
+                  step="any"
+                  inputmode="decimal"
+                  value="30"
+                  aria-label="Kreditindex osztó értéke"
+                >
+              </label>
             </div>
             <output id="credit-index" class="metric-value tabular-nums">—</output>
           </div>
@@ -123,6 +147,116 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Export / Import Modal -->
+  <div id="transfer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title-group">
+          <span class="modal-brand-dot" aria-hidden="true"></span>
+          <h2 id="modal-title">Adatmentés &amp; betöltés</h2>
+        </div>
+        <button type="button" id="modal-close-btn" class="delete-btn modal-close" aria-label="Ablak bezárása">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-tabs" role="tablist" aria-label="Export és import nézetek">
+        <span class="modal-tab-indicator" aria-hidden="true"></span>
+        <button type="button" role="tab" id="tab-export" class="modal-tab" aria-selected="true" aria-controls="panel-export">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 10.5V2.75M5.25 5.25L8 2.5l2.75 2.75M3 11.25v1a1.25 1.25 0 0 0 1.25 1.25h7.5A1.25 1.25 0 0 0 13 12.25v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Exportálás (.md)</span>
+        </button>
+        <button type="button" role="tab" id="tab-import" class="modal-tab" aria-selected="false" aria-controls="panel-import">
+          <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 2.5v7.75M5.25 7.75L8 10.5l2.75-2.75M3 11.25v1a1.25 1.25 0 0 0 1.25 1.25h7.5A1.25 1.25 0 0 0 13 12.25v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Importálás (.md)</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- EXPORT PANEL -->
+        <section id="panel-export" class="modal-pane" role="tabpanel" aria-labelledby="tab-export">
+          <p class="pane-desc">A letöltött <code>.md</code> fájl a <strong>Turen kredit</strong> fejléc után egy kódolt, közvetlenül nem olvasható blokkban menti az összes tárgyat, a kapcsolót és a kreditindex osztót.</p>
+
+          <div class="export-meta" id="export-meta">
+            <span class="meta-chip" id="export-rows-chip">3 sor</span>
+            <span class="meta-chip" id="export-valid-chip">0 érvényes</span>
+            <span class="meta-chip" id="export-div-chip">Osztó: 30</span>
+          </div>
+
+          <div class="code-preview-wrap">
+            <div class="code-preview-bar">
+              <span class="code-filename" id="export-filename">turen-kredit.md</span>
+              <span class="code-badge">Kódolt blokk</span>
+            </div>
+            <pre id="export-preview" class="code-preview" tabindex="0" aria-label="Exportált .md fájl előnézete"></pre>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" id="copy-export-btn" class="btn btn-secondary">
+              <svg class="icon icon-copy" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="5.25" y="5.25" width="7.5" height="7.5" rx="1.5" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M10.75 5.25V4A1.25 1.25 0 0 0 9.5 2.75H4A1.25 1.25 0 0 0 2.75 4v5.5A1.25 1.25 0 0 0 4 10.75h1.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span>Kód másolása</span>
+            </button>
+            <button type="button" id="download-export-btn" class="btn btn-primary">
+              <svg class="icon icon-dl" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2.5v7.75M5.25 7.75L8 10.5l2.75-2.75M3 11.25v1a1.25 1.25 0 0 0 1.25 1.25h7.5A1.25 1.25 0 0 0 13 12.25v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Letöltés (.md)</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- IMPORT PANEL -->
+        <section id="panel-import" class="modal-pane" role="tabpanel" aria-labelledby="tab-import" hidden>
+          <p class="pane-desc">Húzd ide a korábban mentett <strong>Turen kredit</strong> <code>.md</code> fájlt, válaszd ki a gépedről, vagy illeszd be a tartalmát.</p>
+
+          <input type="file" id="import-file-input" accept=".md,text/markdown,text/plain" class="sr-only">
+
+          <button type="button" id="import-dropzone" class="dropzone" aria-label="Kattints a .md fájl kiválasztásához vagy húzd ide">
+            <span class="dropzone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M12 15.5V4.5m0 0L8 8.5m4-4l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="dropzone-title">Húzd ide a <code>.md</code> fájlt</span>
+            <span class="dropzone-sub">vagy kattints a tallózáshoz</span>
+          </button>
+
+          <div class="paste-divider" aria-hidden="true"><span>vagy beillesztés</span></div>
+
+          <textarea id="import-textarea" class="import-textarea" rows="3" placeholder="Turen kredit&#10;----------------------------------------&#10;..." aria-label="Exportált Turen kredit kód beillesztése"></textarea>
+
+          <div id="import-feedback" class="import-feedback" role="status" aria-live="polite" hidden></div>
+
+          <div class="modal-actions">
+            <button type="button" id="paste-clipboard-btn" class="btn btn-secondary">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M5.75 3.25h4.5a1 1 0 0 1 1 1v.5h-6.5v-.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M4.75 4.75H4a1.25 1.25 0 0 0-1.25 1.25v6.5A1.25 1.25 0 0 0 4 13.75h8a1.25 1.25 0 0 0 1.25-1.25V6A1.25 1.25 0 0 0 12 4.75h-.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span>Vágólapról</span>
+            </button>
+            <button type="button" id="apply-import-btn" class="btn btn-primary">
+              <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3.25 8.5l3 3 6.5-6.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Adatok betöltése</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
